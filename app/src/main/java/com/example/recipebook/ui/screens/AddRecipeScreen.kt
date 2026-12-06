@@ -12,24 +12,69 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.recipebook.viewmodel.RecipeViewModel
+import com.example.recipebook.data.local.entity.Recipe
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddRecipeScreen(modifier: Modifier = Modifier) {
+fun AddRecipeScreen(
+    modifier: Modifier = Modifier,
+    viewModel: RecipeViewModel,
+    onRecipeSaved: () -> Unit,
+    existingRecipe: Recipe? = null
+) {
 
-    var title by rememberSaveable { mutableStateOf("") }
-    var description by rememberSaveable { mutableStateOf("") }
+    var errorMessage by rememberSaveable {
+        mutableStateOf("")
+    }
 
-    var ingredients by rememberSaveable { mutableStateOf("") }
-    var instructions by rememberSaveable { mutableStateOf("") }
+    var title by rememberSaveable {
+        mutableStateOf(existingRecipe?.title ?: "")
+    }
 
-    var cookingTime by rememberSaveable { mutableStateOf("") }
-    var servings by rememberSaveable { mutableStateOf("") }
+    var description by rememberSaveable {
+        mutableStateOf(existingRecipe?.description ?: "")
+    }
 
-    var category by rememberSaveable { mutableStateOf("") }
-    var expanded by remember { mutableStateOf(false) }
+    var ingredients by rememberSaveable {
+        mutableStateOf(existingRecipe?.ingredients ?: "")
+    }
 
-    var difficulty by rememberSaveable { mutableStateOf("Easy") }
+    var instructions by rememberSaveable {
+        mutableStateOf(existingRecipe?.instructions ?: "")
+    }
+
+    var cookingTime by rememberSaveable {
+        mutableStateOf(existingRecipe?.cookingTime?.toString() ?: "")
+    }
+
+    var servings by rememberSaveable {
+        mutableStateOf(existingRecipe?.servings?.toString() ?: "")
+    }
+
+    var difficulty by rememberSaveable {
+        mutableStateOf(existingRecipe?.difficulty ?: "Easy")
+    }
+
+    var category by rememberSaveable {
+        mutableStateOf("")
+    }
+
+    var expanded by remember {
+        mutableStateOf(false)
+    }
+
+    val savedCategories by viewModel.allCategories.collectAsState(
+        initial = emptyList()
+    )
+
+    LaunchedEffect(existingRecipe?.id, savedCategories) {
+        if (existingRecipe != null && category.isBlank()) {
+            category = savedCategories.find {
+                it.id == existingRecipe.categoryId
+            }?.name ?: ""
+        }
+    }
 
     val difficulties = listOf("Easy", "Medium", "Hard")
 
@@ -50,8 +95,16 @@ fun AddRecipeScreen(modifier: Modifier = Modifier) {
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
-    )
-    {
+    ) {
+
+        Text(
+            text = if (existingRecipe == null)
+                "New Recipe"
+            else
+                "Edit Recipe",
+            style = MaterialTheme.typography.headlineLarge
+        )
+
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -90,11 +143,6 @@ fun AddRecipeScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Text(
-            text = "New Recipe",
-            style = MaterialTheme.typography.headlineLarge
-        )
-
         OutlinedTextField(
             value = title,
             onValueChange = { title = it },
@@ -109,7 +157,6 @@ fun AddRecipeScreen(modifier: Modifier = Modifier) {
             label = { Text("Description") },
             modifier = Modifier.fillMaxWidth(),
             minLines = 3
-
         )
 
         ExposedDropdownMenuBox(
@@ -147,7 +194,6 @@ fun AddRecipeScreen(modifier: Modifier = Modifier) {
             }
         }
 
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -174,6 +220,7 @@ fun AddRecipeScreen(modifier: Modifier = Modifier) {
                 singleLine = true
             )
         }
+
         Text(
             text = "Difficulty",
             style = MaterialTheme.typography.titleMedium
@@ -209,19 +256,80 @@ fun AddRecipeScreen(modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth(),
             minLines = 5
         )
+
+        if (errorMessage.isNotEmpty()) {
+            Text(
+                text = errorMessage,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
         Button(
-            onClick = {},
+            onClick = {
+                val time = cookingTime.toIntOrNull()
+                val portions = servings.toIntOrNull()
+
+                if (
+                    title.isBlank() ||
+                    category.isBlank() ||
+                    ingredients.isBlank() ||
+                    instructions.isBlank()
+                ) {
+                    errorMessage = "Please fill in all required fields."
+                } else if (
+                    time == null || time <= 0 ||
+                    portions == null || portions <= 0
+                ) {
+                    errorMessage = "Enter valid cooking time and servings."
+                } else {
+                    errorMessage = ""
+
+                    if (existingRecipe == null) {
+
+                        viewModel.addRecipe(
+                            title = title.trim(),
+                            description = description.trim(),
+                            ingredients = ingredients.trim(),
+                            instructions = instructions.trim(),
+                            category = category,
+                            cookingTime = time,
+                            servings = portions,
+                            difficulty = difficulty,
+                            onSuccess = onRecipeSaved
+                        )
+
+                    } else {
+
+                        val updatedRecipe = existingRecipe.copy(
+                            title = title.trim(),
+                            description = description.trim(),
+                            ingredients = ingredients.trim(),
+                            instructions = instructions.trim(),
+                            cookingTime = time,
+                            servings = portions,
+                            difficulty = difficulty
+                        )
+
+                        viewModel.updateRecipe(
+                            recipe = updatedRecipe,
+                            category = category,
+                            onSuccess = onRecipeSaved
+                        )
+                    }
+                }
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
             shape = RoundedCornerShape(12.dp)
         ) {
             Text(
-                text = "Save Recipe",
+                text = if (existingRecipe == null)
+                    "Save Recipe"
+                else
+                    "Save Changes",
                 style = MaterialTheme.typography.titleMedium
             )
         }
-
-
     }
 }

@@ -1,0 +1,219 @@
+package com.example.recipebook.navigation
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.recipebook.ui.components.SideMenu
+import com.example.recipebook.ui.screens.HomeScreen
+import com.example.recipebook.ui.screens.AddRecipeScreen
+import com.example.recipebook.ui.screens.SettingsScreen
+import com.example.recipebook.ui.screens.RecipeDetailsScreen
+import com.example.recipebook.ui.theme.RecipeBookTheme
+import com.example.recipebook.viewmodel.RecipeViewModel
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppNavigation() {
+
+    val recipeViewModel: RecipeViewModel = viewModel()
+
+    // Theme settings
+    var selectedTheme by rememberSaveable {
+        mutableStateOf("System default")
+    }
+
+    val darkTheme = when (selectedTheme) {
+        "Dark mode" -> true
+        "Light mode" -> false
+        else -> isSystemInDarkTheme()
+    }
+
+    RecipeBookTheme(darkTheme = darkTheme) {
+
+        val drawerState = rememberDrawerState(
+            initialValue = DrawerValue.Closed
+        )
+
+        val scope = rememberCoroutineScope()
+
+        // Navigation state
+        var selectedScreen by rememberSaveable {
+            mutableStateOf("home")
+        }
+
+        var selectedRecipeId by rememberSaveable {
+            mutableStateOf<Long?>(null)
+        }
+
+        val recipes by recipeViewModel.allRecipes.collectAsState(
+            initial = emptyList()
+        )
+
+        val isBackScreen = selectedScreen in listOf(
+            "details",
+            "addRecipe",
+            "editRecipe"
+        )
+
+        // Back navigation
+        fun navigateBack() {
+            selectedScreen = when (selectedScreen) {
+                "editRecipe" -> "details"
+                else -> "home"
+            }
+        }
+
+        // Android system back button
+        BackHandler(
+            enabled = selectedScreen != "home" && !drawerState.isOpen
+        ) {
+            navigateBack()
+        }
+
+        // Navigation drawer
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = !isBackScreen,
+            drawerContent = {
+                SideMenu(
+                    selectedScreen = selectedScreen,
+                    onScreenSelected = { screen ->
+                        selectedScreen = screen
+
+                        scope.launch {
+                            drawerState.close()
+                        }
+                    }
+                )
+            }
+        ) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                containerColor = MaterialTheme.colorScheme.background,
+
+                topBar = {
+                    TopAppBar(
+                        title = {},
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background
+                        ),
+                        navigationIcon = {
+                            IconButton(
+                                onClick = {
+                                    if (isBackScreen) {
+                                        navigateBack()
+                                    } else {
+                                        scope.launch {
+                                            drawerState.open()
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    text = if (isBackScreen) "←" else "☰",
+                                    style = MaterialTheme.typography.headlineSmall
+                                )
+                            }
+                        }
+                    )
+                }
+
+            ) { innerPadding ->
+
+                when (selectedScreen) {
+
+                    // Home screen
+                    "home" -> HomeScreen(
+                        modifier = Modifier.padding(innerPadding),
+                        viewModel = recipeViewModel,
+                        onAddRecipeClick = {
+                            selectedScreen = "addRecipe"
+                        },
+                        onRecipeClick = { recipe ->
+                            selectedRecipeId = recipe.id
+                            selectedScreen = "details"
+                        }
+                    )
+
+                    // Create recipe
+                    "addRecipe" -> AddRecipeScreen(
+                        modifier = Modifier.padding(innerPadding),
+                        viewModel = recipeViewModel,
+                        onRecipeSaved = {
+                            selectedScreen = "home"
+                        }
+                    )
+
+                    // Recipe details
+                    "details" -> {
+                        val recipe = recipes.find {
+                            it.id == selectedRecipeId
+                        }
+
+                        if (recipe != null) {
+                            RecipeDetailsScreen(
+                                recipe = recipe,
+                                modifier = Modifier.padding(innerPadding),
+
+                                onEdit = {
+                                    selectedScreen = "editRecipe"
+                                },
+
+                                onDelete = {
+                                    recipeViewModel.deleteRecipe(recipe)
+                                    selectedRecipeId = null
+                                    selectedScreen = "home"
+                                }
+                            )
+                        }
+                    }
+
+                    // Edit recipe
+                    "editRecipe" -> {
+                        val recipe = recipes.find {
+                            it.id == selectedRecipeId
+                        }
+
+                        if (recipe != null) {
+                            AddRecipeScreen(
+                                modifier = Modifier.padding(innerPadding),
+                                viewModel = recipeViewModel,
+                                existingRecipe = recipe,
+                                onRecipeSaved = {
+                                    selectedScreen = "details"
+                                }
+                            )
+                        }
+                    }
+
+                    // Settings
+                    "settings" -> SettingsScreen(
+                        selectedTheme = selectedTheme,
+                        onThemeSelected = { theme ->
+                            selectedTheme = theme
+                        },
+                        modifier = Modifier.padding(innerPadding)
+                    )
+
+                    // Future screens
+                    "favorites" -> Text(
+                        text = "Favorites",
+                        modifier = Modifier.padding(innerPadding)
+                    )
+
+                    "ai" -> Text(
+                        text = "AI Chef",
+                        modifier = Modifier.padding(innerPadding)
+                    )
+                }
+            }
+        }
+    }
+}
