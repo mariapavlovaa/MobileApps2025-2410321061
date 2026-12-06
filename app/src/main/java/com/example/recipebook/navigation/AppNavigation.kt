@@ -17,6 +17,7 @@ import com.example.recipebook.ui.screens.RecipeDetailsScreen
 import com.example.recipebook.ui.theme.RecipeBookTheme
 import com.example.recipebook.viewmodel.RecipeViewModel
 import kotlinx.coroutines.launch
+import com.example.recipebook.ui.screens.FavoritesScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,6 +52,9 @@ fun AppNavigation() {
         var selectedRecipeId by rememberSaveable {
             mutableStateOf<Long?>(null)
         }
+        var previousScreen by rememberSaveable {
+            mutableStateOf("home")
+        }
 
         val recipes by recipeViewModel.allRecipes.collectAsState(
             initial = emptyList()
@@ -66,6 +70,7 @@ fun AppNavigation() {
         fun navigateBack() {
             selectedScreen = when (selectedScreen) {
                 "editRecipe" -> "details"
+                "details" -> previousScreen
                 else -> "home"
             }
         }
@@ -137,6 +142,7 @@ fun AppNavigation() {
                             selectedScreen = "addRecipe"
                         },
                         onRecipeClick = { recipe ->
+                            previousScreen = "home"
                             selectedRecipeId = recipe.id
                             selectedScreen = "details"
                         }
@@ -169,7 +175,7 @@ fun AppNavigation() {
                                 onDelete = {
                                     recipeViewModel.deleteRecipe(recipe)
                                     selectedRecipeId = null
-                                    selectedScreen = "home"
+                                    selectedScreen = previousScreen
                                 }
                             )
                         }
@@ -201,11 +207,14 @@ fun AppNavigation() {
                         },
                         modifier = Modifier.padding(innerPadding)
                     )
-
-                    // Future screens
-                    "favorites" -> Text(
-                        text = "Favorites",
-                        modifier = Modifier.padding(innerPadding)
+                    "favorites" -> FavoritesScreen(
+                        modifier = Modifier.padding(innerPadding),
+                        viewModel = recipeViewModel,
+                        onRecipeClick = { recipe ->
+                            previousScreen = "favorites"
+                            selectedRecipeId = recipe.id
+                            selectedScreen = "details"
+                        }
                     )
 
                     "ai" -> Text(

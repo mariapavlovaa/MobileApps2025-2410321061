@@ -13,7 +13,7 @@ import com.example.recipebook.viewmodel.RecipeViewModel
 import com.example.recipebook.data.local.entity.Recipe
 import com.example.recipebook.ui.components.RecipeImage
 import androidx.compose.ui.draw.clip
-
+import com.example.recipebook.ui.components.FavoriteButton
 
 
 @Composable
@@ -87,10 +87,24 @@ fun HomeScreen(
                                         .height(180.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                 )
-                                Text(
-                                    text = recipe.title,
-                                    style = MaterialTheme.typography.titleLarge
-                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = recipe.title,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        modifier = Modifier.weight(1f)
+                                    )
+
+                                    FavoriteButton(
+                                        isFavorite = recipe.isFavorite,
+                                        onClick = {
+                                            viewModel.toggleFavorite(recipe)
+                                        }
+                                    )
+                                }
 
                                 Text(
                                     text = recipe.description,
