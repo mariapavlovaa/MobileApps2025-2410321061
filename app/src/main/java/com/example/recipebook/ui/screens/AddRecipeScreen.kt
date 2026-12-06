@@ -1,19 +1,30 @@
+
 package com.example.recipebook.ui.screens
 
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
 import com.example.recipebook.viewmodel.RecipeViewModel
 import com.example.recipebook.data.local.entity.Recipe
+import com.example.recipebook.utils.ImageUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -23,6 +34,53 @@ fun AddRecipeScreen(
     onRecipeSaved: () -> Unit,
     existingRecipe: Recipe? = null
 ) {
+    val context = LocalContext.current
+
+    var imagePath by rememberSaveable {
+        mutableStateOf(existingRecipe?.imagePath)
+    }
+
+    var imageError by rememberSaveable {
+        mutableStateOf("")
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview()
+    ) { bitmap ->
+        if (bitmap != null) {
+            try {
+                imagePath = ImageUtils.saveBitmap(context, bitmap)
+                imageError = ""
+            } catch (e: Exception) {
+                imageError = "Could not save photo."
+            }
+        }
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val savedPath = ImageUtils.saveImageFromUri(context, uri)
+
+                if (savedPath != null) {
+                    imagePath = savedPath
+                    imageError = ""
+                } else {
+                    imageError = "Could not open image."
+                }
+            } catch (e: Exception) {
+                imageError = "Could not save image."
+            }
+        }
+    }
+
+    val imageBitmap = remember(imagePath) {
+        imagePath?.let {
+            BitmapFactory.decodeFile(it)?.asImageBitmap()
+        }
+    }
 
     var errorMessage by rememberSaveable {
         mutableStateOf("")
@@ -115,30 +173,82 @@ fun AddRecipeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
+                    .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "Add a photo",
-                    style = MaterialTheme.typography.titleLarge
-                )
 
-                Text(
-                    text = "Show your delicious creation",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                if (imageBitmap != null) {
+                    Image(
+                        bitmap = imageBitmap,
+                        contentDescription = "Recipe photo",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Text(
+                        text = "Add a photo",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+
+                    Text(
+                        text = "Show your delicious creation",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(onClick = {}) {
+                    Button(
+                        onClick = {
+                            try {
+                                cameraLauncher.launch(null)
+                            } catch (e: Exception) {
+                                imageError = "Camera is unavailable."
+                            }
+                        }
+                    ) {
                         Text("Camera")
                     }
 
-                    OutlinedButton(onClick = {}) {
+                    OutlinedButton(
+                        onClick = {
+                            try {
+                                galleryLauncher.launch(
+                                    PickVisualMediaRequest(
+                                        ActivityResultContracts
+                                            .PickVisualMedia.ImageOnly
+                                    )
+                                )
+                            } catch (e: Exception) {
+                                imageError = "Gallery is unavailable."
+                            }
+                        }
+                    ) {
                         Text("Gallery")
                     }
+                }
+
+                if (imagePath != null) {
+                    TextButton(
+                        onClick = {
+                            imagePath = null
+                            imageError = ""
+                        }
+                    ) {
+                        Text("Remove photo")
+                    }
+                }
+
+                if (imageError.isNotEmpty()) {
+                    Text(
+                        text = imageError,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             }
         }
@@ -295,6 +405,7 @@ fun AddRecipeScreen(
                             cookingTime = time,
                             servings = portions,
                             difficulty = difficulty,
+                            imagePath = imagePath,
                             onSuccess = onRecipeSaved
                         )
 
@@ -307,7 +418,8 @@ fun AddRecipeScreen(
                             instructions = instructions.trim(),
                             cookingTime = time,
                             servings = portions,
-                            difficulty = difficulty
+                            difficulty = difficulty,
+                            imagePath = imagePath
                         )
 
                         viewModel.updateRecipe(

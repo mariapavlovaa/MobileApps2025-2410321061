@@ -8,6 +8,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.recipebook.data.local.entity.Recipe
+import com.example.recipebook.ui.components.RecipeImage
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 @Composable
 fun RecipeDetailsScreen(
@@ -21,12 +24,21 @@ fun RecipeDetailsScreen(
     }
 
     Column(
+
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+
+        RecipeImage(
+            imagePath = recipe.imagePath,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(260.dp)
+                .clip(RoundedCornerShape(16.dp))
+        )
         Text(
             text = recipe.title,
             style = MaterialTheme.typography.headlineLarge

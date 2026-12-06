@@ -32,6 +32,7 @@ class RecipeViewModel(application: Application) :
         cookingTime: Int,
         servings: Int,
         difficulty: String,
+        imagePath: String? = null,
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
@@ -39,14 +40,15 @@ class RecipeViewModel(application: Application) :
             val categoryId = repository.getOrCreateCategory(category)
 
             val recipe = Recipe(
-                categoryId = categoryId,
                 title = title,
                 description = description,
                 ingredients = ingredients,
                 instructions = instructions,
+                categoryId = categoryId,
                 cookingTime = cookingTime,
                 servings = servings,
-                difficulty = difficulty
+                difficulty = difficulty,
+                imagePath = imagePath
             )
 
             repository.insertRecipe(recipe)

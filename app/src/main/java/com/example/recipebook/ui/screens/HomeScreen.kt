@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.recipebook.viewmodel.RecipeViewModel
 import com.example.recipebook.data.local.entity.Recipe
+import com.example.recipebook.ui.components.RecipeImage
+import androidx.compose.ui.draw.clip
 
 
 
@@ -78,6 +80,13 @@ fun HomeScreen(
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                RecipeImage(
+                                    imagePath = recipe.imagePath,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(180.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                )
                                 Text(
                                     text = recipe.title,
                                     style = MaterialTheme.typography.titleLarge
@@ -89,6 +98,8 @@ fun HomeScreen(
                                 )
 
                                 HorizontalDivider()
+
+
 
                                 Text(
                                     text = "${recipe.cookingTime} min • " +
