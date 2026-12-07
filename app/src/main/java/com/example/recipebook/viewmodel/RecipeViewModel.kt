@@ -1,25 +1,16 @@
 package com.example.recipebook.viewmodel
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.recipebook.data.local.database.RecipeDatabase
 import com.example.recipebook.data.local.entity.Recipe
 import com.example.recipebook.data.repository.RecipeRepository
 import kotlinx.coroutines.launch
 
-class RecipeViewModel(application: Application) :
-    AndroidViewModel(application) {
-
-    private val database = RecipeDatabase.getDatabase(application)
-
-    private val repository = RecipeRepository(
-        database.recipeDao(),
-        database.categoryDao()
-    )
+class RecipeViewModel(
+    private val repository: RecipeRepository
+) : ViewModel() {
 
     val allRecipes = repository.allRecipes
-
     val favoriteRecipes = repository.favoriteRecipes
     val allCategories = repository.allCategories
 
@@ -37,7 +28,8 @@ class RecipeViewModel(application: Application) :
     ) {
         viewModelScope.launch {
 
-            val categoryId = repository.getOrCreateCategory(category)
+            val categoryId =
+                repository.getOrCreateCategory(category)
 
             val recipe = Recipe(
                 title = title,
@@ -63,7 +55,9 @@ class RecipeViewModel(application: Application) :
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
-            val categoryId = repository.getOrCreateCategory(category)
+
+            val categoryId =
+                repository.getOrCreateCategory(category)
 
             val updatedRecipe = recipe.copy(
                 categoryId = categoryId

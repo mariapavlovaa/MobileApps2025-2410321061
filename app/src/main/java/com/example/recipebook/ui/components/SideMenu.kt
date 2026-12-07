@@ -39,9 +39,11 @@ fun SideMenu(
         )
 
         NavigationDrawerItem(
-            label = { Text("AI Chef") },
-            selected = selectedScreen == "ai",
-            onClick = { onScreenSelected("ai") }
+            label = { Text("Recipe Discovery") },
+            selected = selectedScreen == "discovery",
+            onClick = {
+                onScreenSelected("discovery")
+            }
         )
 
         HorizontalDivider()

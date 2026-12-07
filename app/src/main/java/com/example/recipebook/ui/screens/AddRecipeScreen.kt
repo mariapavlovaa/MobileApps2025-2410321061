@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import com.example.recipebook.viewmodel.RecipeViewModel
 import com.example.recipebook.data.local.entity.Recipe
 import com.example.recipebook.utils.ImageUtils
+import com.example.recipebook.data.remote.dto.MealDto
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,16 +33,38 @@ fun AddRecipeScreen(
     modifier: Modifier = Modifier,
     viewModel: RecipeViewModel,
     onRecipeSaved: () -> Unit,
-    existingRecipe: Recipe? = null
+    existingRecipe: Recipe? = null,
+    importedMeal: MealDto? = null
 ) {
     val context = LocalContext.current
 
     var imagePath by rememberSaveable {
         mutableStateOf(existingRecipe?.imagePath)
     }
-
     var imageError by rememberSaveable {
         mutableStateOf("")
+    }
+
+    var isDownloadingImage by remember {
+        mutableStateOf(false)
+    }
+
+    LaunchedEffect(importedMeal?.id) {
+        if (importedMeal != null && imagePath == null) {
+
+            isDownloadingImage = true
+
+            imagePath = ImageUtils.saveImageFromUrl(
+                context,
+                importedMeal.imageUrl
+            )
+
+            isDownloadingImage = false
+
+            if (imagePath == null) {
+                imageError = "Could not download recipe photo."
+            }
+        }
     }
 
     val cameraLauncher = rememberLauncherForActivityResult(
@@ -87,19 +110,28 @@ fun AddRecipeScreen(
     }
 
     var title by rememberSaveable {
-        mutableStateOf(existingRecipe?.title ?: "")
-    }
-
-    var description by rememberSaveable {
-        mutableStateOf(existingRecipe?.description ?: "")
+        mutableStateOf(
+            existingRecipe?.title ?: importedMeal?.title ?: ""
+        )
     }
 
     var ingredients by rememberSaveable {
-        mutableStateOf(existingRecipe?.ingredients ?: "")
+        mutableStateOf(
+            existingRecipe?.ingredients
+                ?: importedMeal?.ingredients?.joinToString("\n")
+                ?: ""
+        )
     }
 
     var instructions by rememberSaveable {
-        mutableStateOf(existingRecipe?.instructions ?: "")
+        mutableStateOf(
+            existingRecipe?.instructions
+                ?: importedMeal?.instructions
+                ?: ""
+        )
+    }
+    var description by rememberSaveable {
+        mutableStateOf(existingRecipe?.description ?: "")
     }
 
     var cookingTime by rememberSaveable {
@@ -177,6 +209,9 @@ fun AddRecipeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (isDownloadingImage) {
+                    CircularProgressIndicator()
+                }
 
                 if (imageBitmap != null) {
                     Image(
@@ -373,8 +408,8 @@ fun AddRecipeScreen(
                 color = MaterialTheme.colorScheme.error
             )
         }
-
         Button(
+            enabled = !isDownloadingImage,
             onClick = {
                 val time = cookingTime.toIntOrNull()
                 val portions = servings.toIntOrNull()

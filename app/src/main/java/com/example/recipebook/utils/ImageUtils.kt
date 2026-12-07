@@ -2,9 +2,14 @@ package com.example.recipebook.utils
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import java.io.File
 import java.util.UUID
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 
 object ImageUtils {
 
@@ -55,5 +60,31 @@ object ImageUtils {
         }
 
         return file.absolutePath
+    }
+
+    suspend fun saveImageFromUrl(
+        context: Context,
+        imageUrl: String
+    ): String? = withContext(Dispatchers.IO) {
+
+        try {
+            val connection = URL(imageUrl).openConnection()
+
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
+
+            val bitmap = connection.getInputStream().use { input ->
+                BitmapFactory.decodeStream(input)
+            }
+
+            bitmap?.let {
+                saveBitmap(context, it)
+            }
+
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
     }
 }
